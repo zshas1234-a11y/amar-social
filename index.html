@@ -65,7 +65,6 @@
     </div>
 
     <div id="servicesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-      <!-- Services loaded dynamically from Supabase -->
       <div class="col-span-full text-center py-12 text-zinc-500">Loading services...</div>
     </div>
   </main>
@@ -147,11 +146,8 @@
   </div>
 
   <script>
-    // ==========================================
-    // REPLACE WITH YOUR SUPABASE CREDENTIALS
-    // ==========================================
-    const SUPABASE_URL = 'YOUR_SUPABASE_PROJECT_URL';
-    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const SUPABASE_URL = 'https://hzpabgynoghpldxmzeto.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_v4S0TmqkdkvmJxWvcD5ajA_XdwTy2cE';
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     let allServices = [];
@@ -162,7 +158,7 @@
       const { data, error } = await sb.from('services').select('*').order('created_at', { ascending: false });
 
       if (error) {
-        grid.innerHTML = `<div class="col-span-full text-center py-10 text-red-400">Error loading services. Please check your Supabase URL and Anon Key.</div>`;
+        grid.innerHTML = `<div class="col-span-full text-center py-10 text-red-400">Error loading services: ${error.message}</div>`;
         return;
       }
 
@@ -275,7 +271,6 @@
 
       closeBuyModal();
 
-      // Show 2-second confirmation popup
       const popup = document.getElementById('successPopup');
       popup.classList.remove('hidden');
       popup.classList.add('flex');
