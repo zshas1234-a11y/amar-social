@@ -67,17 +67,30 @@
                 class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-yellow-400" />
             </div>
           </div>
+
+          <!-- Upload Service Icon from Mobile -->
           <div>
-            <label class="block text-xs font-medium text-zinc-400 mb-1">Icon (Emoji)</label>
-            <input type="text" id="serviceIcon" value="⚡" placeholder="e.g. 👻"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-yellow-400" />
+            <label class="block text-xs font-medium text-zinc-400 mb-1">Service Icon (Upload from Mobile)</label>
+            <div class="flex items-center gap-3">
+              <div id="iconPreview" class="w-14 h-14 rounded-xl bg-zinc-900 border border-zinc-700 flex items-center justify-center overflow-hidden shrink-0 text-2xl">
+                ⚡
+              </div>
+              <label class="flex-1 cursor-pointer">
+                <span class="block w-full text-center py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-xs font-semibold text-white transition">
+                  📷 Choose Image from Gallery
+                </span>
+                <input type="file" id="serviceIconFile" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
+              </label>
+            </div>
+            <p class="text-[11px] text-zinc-500 mt-1.5">Supports PNG, JPG, WebP. Auto-resized for fast loading.</p>
           </div>
+
           <div>
             <label class="block text-xs font-medium text-zinc-400 mb-1">Description</label>
             <textarea id="serviceDesc" rows="3" placeholder="Short details about features..."
               class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-sm focus:outline-none focus:border-yellow-400"></textarea>
           </div>
-          <button type="submit" class="w-full py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-sm transition">
+          <button type="submit" id="addServiceBtn" class="w-full py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-bold text-sm transition">
             + Add Service to Website
           </button>
         </form>
@@ -125,6 +138,53 @@
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const ADMIN_PASSWORD = 'admin100';
+    let uploadedIconData = '⚡';
+
+    function renderIcon(iconVal, sizeClass = 'w-10 h-10') {
+      if (iconVal && (iconVal.startsWith('data:image') || iconVal.startsWith('http'))) {
+        return `<img src="${iconVal}" alt="icon" class="${sizeClass} rounded-xl object-cover" />`;
+      }
+      return `<span class="text-xl">${iconVal || '⚡'}</span>`;
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          // Compress & resize to max 160x160 so it saves instantly in Supabase
+          const canvas = document.createElement('canvas');
+          const maxSize = 160;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height) {
+            if (width > maxSize) {
+              height *= maxSize / width;
+              width = maxSize;
+            }
+          } else {
+            if (height > maxSize) {
+              width *= maxSize / height;
+              height = maxSize;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          uploadedIconData = canvas.toDataURL('image/webp', 0.85);
+          document.getElementById('iconPreview').innerHTML = `<img src="${uploadedIconData}" alt="Preview" class="w-full h-full object-cover" />`;
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
 
     document.getElementById('loginForm').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -201,7 +261,9 @@
       container.innerHTML = data.map(s => `
         <div class="p-3.5 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-between gap-4">
           <div class="flex items-center gap-3">
-            <span class="text-xl">${s.icon || '⚡'}</span>
+            <div class="w-10 h-10 rounded-xl bg-zinc-800 flex items-center justify-center overflow-hidden shrink-0">
+              ${renderIcon(s.icon, 'w-10 h-10')}
+            </div>
             <div>
               <p class="font-semibold text-white text-sm">${s.name} <span class="text-xs text-zinc-400 font-normal">(${s.category})</span></p>
               <p class="text-xs text-yellow-400 font-bold">PKR ${Number(s.price).toLocaleString()}</p>
@@ -216,22 +278,30 @@
 
     document.getElementById('addServiceForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const btn = document.getElementById('addServiceBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
       const payload = {
         name: document.getElementById('serviceName').value.trim(),
         category: document.getElementById('serviceCategory').value.trim(),
         price: Number(document.getElementById('servicePrice').value),
-        icon: document.getElementById('serviceIcon').value.trim() || '⚡',
+        icon: uploadedIconData,
         description: document.getElementById('serviceDesc').value.trim()
       };
 
       const { error } = await sb.from('services').insert([payload]);
+      btn.disabled = false;
+      btn.textContent = '+ Add Service to Website';
+
       if (error) {
         alert('Error adding service: ' + error.message);
         return;
       }
 
       document.getElementById('addServiceForm').reset();
-      document.getElementById('serviceIcon').value = '⚡';
+      uploadedIconData = '⚡';
+      document.getElementById('iconPreview').innerHTML = '⚡';
       loadServices();
       alert('Service added successfully! It is now live on the website.');
     });
